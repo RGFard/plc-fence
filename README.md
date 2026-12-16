@@ -15,6 +15,12 @@ The rules use plain tag names (`pump_speed`), not addresses. The same rules work
 
 > **Not a safety system.** plc-fence is an extra layer in front of an AI. It is not a certified safety function and does not replace safety PLCs, interlocks, emergency stops or a risk assessment. It is experimental: use it on test setups and simulators.
 
+## Demo
+
+[![plc-fence demo: Claude, the fence and a real CODESYS PLC](docs/images/demo.png)](https://www.youtube.com/watch?v=3TUj1AV_mYI)
+
+**[Watch the full demo on YouTube (6 min)](https://www.youtube.com/watch?v=3TUj1AV_mYI).** Claude on a Mac changes a CODESYS soft PLC running on a separate Windows laptop, over OPC UA. The fence lets 1100 rpm through, waits for a person to approve 1400, blocks 2000 and the safety valve, and stops every write once the stop switch is on.
+
 ## How it works
 
 ```
