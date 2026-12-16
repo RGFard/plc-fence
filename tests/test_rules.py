@@ -1,0 +1,59 @@
+"""Tests for the fence's rules alone (no PLC, no AI needed).
+
+    python tests/test_rules.py      (or: pytest tests)
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from fence_rules import decide, load_rules
+
+RULES = load_rules()  # the example fence_rules.yaml
+
+
+def check(tool, args, expected, rules=RULES):
+    decision, reason = decide(rules, tool, args)
+    assert decision == expected, f"{tool} {args}: expected {expected}, got {decision} ({reason})"
+
+
+def test_reads_are_allowed():
+    check("read_tag", {"name": "pump_speed"}, "allow")
+    check("list_tags", {}, "allow")
+
+
+def test_normal_speed_is_allowed():
+    check("write_tag", {"name": "pump_speed", "value": 1200}, "allow")
+
+
+def test_gray_zone_asks_a_person():
+    check("write_tag", {"name": "pump_speed", "value": 1300}, "ask")
+
+
+def test_limits_block():
+    check("write_tag", {"name": "pump_speed", "value": 9999}, "block")
+    check("write_tag", {"name": "pump_speed", "value": -5}, "block")
+    check("write_tag", {"name": "pump_speed", "value": "fast"}, "block")
+
+
+def test_forbidden_and_unknown_tags_block():
+    check("write_tag", {"name": "safety_valve", "value": 1}, "block")
+    check("write_tag", {"name": "mystery", "value": 1}, "block")
+
+
+def test_unknown_tool_blocks():
+    check("delete_everything", {}, "block")
+
+
+def test_stop_switch_blocks_every_write():
+    rules = {**RULES, "stop_switch": True}
+    check("write_tag", {"name": "pump_speed", "value": 100}, "block", rules)
+    check("read_tag", {"name": "pump_speed"}, "allow", rules)  # looking is still fine
+
+
+if __name__ == "__main__":
+    tests = [f for n, f in sorted(globals().items()) if n.startswith("test_")]
+    for t in tests:
+        t()
+        print("PASS", t.__name__)
+    print(f"All {len(tests)} rule tests passed.")

@@ -1,0 +1,53 @@
+{
+  "active": "pretend_modbus",
+
+  "plcs": {
+    "pretend_modbus": {
+      "about": "Practice PLC on this computer: python examples/pretend_modbus_plc.py",
+      "protocol": "modbus",
+      "host": "127.0.0.1",
+      "port": 5020,
+      "tags": {
+        "pump_speed":   {"kind": "holding_register", "address": 0, "unit": "rpm"},
+        "pump_running": {"kind": "coil", "address": 0},
+        "safety_valve": {"kind": "coil", "address": 1}
+      }
+    },
+
+    "openplc": {
+      "about": "OpenPLC Runtime v4 in Docker (see docs/setup-openplc.md)",
+      "protocol": "modbus",
+      "host": "127.0.0.1",
+      "port": 1502,
+      "tags": {
+        "pump_speed":   {"kind": "holding_register", "address": 0, "unit": "rpm"},
+        "pump_running": {"kind": "coil", "address": 0},
+        "safety_valve": {"kind": "coil", "address": 1}
+      }
+    },
+
+    "pretend_opcua": {
+      "about": "Practice OPC UA PLC on this computer: python examples/pretend_opcua_plc.py",
+      "protocol": "opcua",
+      "url": "opc.tcp://127.0.0.1:4840",
+      "tags": {
+        "pump_speed":   {"path": "PLC_PRG/pump_speed", "unit": "rpm"},
+        "pump_running": {"path": "PLC_PRG/pump_running"},
+        "safety_valve": {"path": "PLC_PRG/safety_valve"}
+      }
+    },
+
+    "codesys": {
+      "about": "CODESYS Control Win on another computer (see docs/setup-codesys.md). Password goes in plc_secrets.json.",
+      "protocol": "opcua",
+      "url": "opc.tcp://YOUR-PLC-IP:4840",
+      "username": "YOUR-CODESYS-USER",
+      "security": "auto",
+      "tags": {
+        "pump_speed":   {"path": "PLC_PRG/pump_speed", "unit": "rpm"},
+        "pump_running": {"path": "PLC_PRG/pump_running"},
+        "safety_valve": {"path": "PLC_PRG/safety_valve"}
+      }
+    }
+  }
+}
