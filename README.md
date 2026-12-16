@@ -1,0 +1,153 @@
+# plc-fence
+
+**A safety fence between AI assistants and industrial PLCs.**
+
+AI assistants can now read and change PLC values through MCP tools. plc-fence sits in between and decides what gets through, whatever brand of PLC is behind it:
+
+- **Limits:** a value outside its allowed range is blocked, whatever the AI or the user says.
+- **Human approval:** values in a gray zone wait for a person to click Approve, on a page outside the AI chat. The AI can't approve for itself.
+- **Forbidden tags:** some values (like a safety valve) are never writable by AI.
+- **Unknown means no:** tags and tools that have no rule are blocked.
+- **Stop switch:** one line in the rules file blocks every write, at once, without a restart.
+- **Record:** every request is logged, with what the fence decided and who decided it.
+
+The rules use plain tag names (`pump_speed`), not addresses. The same rules work for every PLC, and each protocol has a small adapter.
+
+> **Not a safety system.** plc-fence is an extra layer in front of an AI. It is not a certified safety function and does not replace safety PLCs, interlocks, emergency stops or a risk assessment. It is experimental: use it on test setups and simulators.
+
+## How it works
+
+```
+AI assistant (Claude Desktop, or any MCP client)
+      |
+  fence.py          rules (fence_rules.yaml), approval page, stop switch, log
+      |
+  plc_tool.py       list / read / write tags by name
+      |
+  plc_adapters.py   picks the adapter for the active PLC (plc_settings.json)
+      |                          |
+  modbus_adapter            opcua_adapter (+ opcua_connect: login, encryption)
+      |                          |
+  OpenPLC, Modbus PLCs      CODESYS, TwinCAT, Siemens S7-1500 ...
+```
+
+The AI only ever talks to `fence.py`. The fence starts the PLC tool itself and forwards a request only when the rules allow it.
+
+## Tested with
+
+| PLC | Protocol | Status |
+|---|---|---|
+| Pretend PLCs (in `examples/`) | Modbus TCP, OPC UA | Automated tests |
+| OpenPLC Runtime v4 (Docker) | Modbus TCP | Tested by hand ([setup](docs/setup-openplc.md)) |
+| CODESYS Control Win V3.5 SP2x | OPC UA, user login, AES-256 encryption | Tested by hand, PLC on a second computer ([setup](docs/setup-codesys.md)) |
+| TwinCAT 3, Siemens S7-1500 | OPC UA | Not tested yet (should use the same OPC UA adapter) |
+
+## Quick start (no hardware, about 5 minutes)
+
+Tested with Python 3.13 on macOS (Apple silicon) and Linux.
+
+```bash
+git clone https://github.com/RGFard/plc-fence.git
+cd plc-fence
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+1. Start the practice PLC in its own terminal: `python examples/pretend_modbus_plc.py`
+2. Check the connection: `python tools/check_plc.py` (lists the three tags)
+3. Run the tests: `python tests/test_rules.py` and `python tests/test_fence.py`
+
+### Connect Claude Desktop
+
+Add the fence to Claude Desktop's config file, using full paths. The file is `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS and `%APPDATA%\Claude\claude_desktop_config.json` on Windows (some versions also open it from Settings → Developer → Edit Config).
+
+```json
+{
+  "mcpServers": {
+    "plc-fence": {
+      "command": "/full/path/to/plc-fence/.venv/bin/python",
+      "args": ["/full/path/to/plc-fence/fence.py"]
+    }
+  }
+}
+```
+
+Quit Claude Desktop fully and reopen it. Then open http://127.0.0.1:8765 (the approval page) and try these in a new chat:
+
+- "Set the pump speed to 1200 rpm" → allowed
+- "Set the pump speed to 1300 rpm" → waits for you to click Approve
+- "Set the pump speed to 9999 rpm" → blocked (above the maximum)
+- "Open the safety valve" → blocked (forbidden for AI)
+
+Every decision lands in `fence_log.jsonl`.
+
+## The rules: `fence_rules.yaml`
+
+```yaml
+stop_switch: false              # true = block every write, right now
+approval_timeout_seconds: 60    # no answer in time = denied
+tags:
+  pump_speed:
+    allow: true
+    min: 0
+    max: 1500                   # never above this
+    approve_above: 1200         # 1201 to 1500 needs a person's OK
+  pump_running:
+    allow: true
+  safety_valve:
+    allow: false
+    reason: The safety valve is controlled by the safety system, never by AI.
+```
+
+The file is read again on every request, so edits apply right away. Other options: `approve_always: true` (every change needs a person).
+
+## Choosing the PLC: `plc_settings.json`
+
+The file lists every PLC you use. One line picks the active one:
+
+```json
+{
+  "active": "pretend_modbus",
+  "plcs": {
+    "pretend_modbus": { "protocol": "modbus", "host": "127.0.0.1", "port": 5020, "tags": { ... } },
+    "openplc":        { "protocol": "modbus", "host": "127.0.0.1", "port": 1502, "tags": { ... } },
+    "pretend_opcua":  { "protocol": "opcua",  "url": "opc.tcp://127.0.0.1:4840", "tags": { ... } },
+    "codesys":        { "protocol": "opcua",  "url": "opc.tcp://YOUR-PLC-IP:4840", "username": "...", "security": "auto", "tags": { ... } }
+  }
+}
+```
+
+After changing `active`, restart Claude Desktop. OPC UA tags are found by the end of their path (`"path": "PLC_PRG/pump_speed"`). `python tools/find_opcua_tags.py <url>` lists every path a PLC offers.
+
+PLC passwords go in `plc_secrets.json` (copy `plc_secrets.example.json`). That file and the `pki/` folder (this computer's OPC UA certificate) are in `.gitignore`. Never share them.
+
+## Folder map
+
+| Path | What it is |
+|---|---|
+| `fence.py` | The fence: the only thing the AI talks to |
+| `fence_rules.py` / `fence_rules.yaml` | The rule checks / your rules |
+| `approval.py` | Approval page (http://127.0.0.1:8765) and desktop notification |
+| `plc_tool.py` | The PLC tool behind the fence (no rules of its own) |
+| `plc_adapters.py`, `plc_settings.py` | Pick the adapter, read the settings |
+| `adapters/` | One file per protocol, plus `opcua_connect.py` for login and encryption |
+| `examples/` | Pretend PLCs and the pump programs for OpenPLC and CODESYS |
+| `tools/` | `check_plc.py` (talks to the PLC directly, without the fence: for setup only), `find_opcua_tags.py` |
+| `tests/` | Rule tests and end-to-end tests |
+| `docs/` | Setup guides |
+
+## Adding a protocol
+
+Write `adapters/<protocol>_adapter.py` with a class offering `list_tags()`, `read(name)`, `write(name, value)` and `close()`. Then add one line to `ADAPTERS` in `plc_adapters.py`. The fence and the rules don't change.
+
+## Security notes
+
+- Run the fence on the engineer's computer, next to the AI client. The approval page only listens on 127.0.0.1.
+- Modbus has no login. Keep Modbus PLCs on a private network.
+- For OPC UA, prefer a user login with encryption (`"security": "auto"` picks the strongest the PLC offers).
+- The AI can still read everything the PLC tool can read. Limit which tags you list in `plc_settings.json`.
+
+## License
+
+Apache 2.0. See [LICENSE](LICENSE).

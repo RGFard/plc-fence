@@ -1,0 +1,12 @@
+# Private: never on GitHub
+plc_secrets.json
+pki/
+*.pem
+*.der
+
+# Made while running
+fence_log.jsonl
+approvals/
+__pycache__/
+.venv/
+.DS_Store

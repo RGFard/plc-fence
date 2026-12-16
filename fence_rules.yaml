@@ -1,0 +1,35 @@
+# Safety fence rules. Edit and save: changes apply on the next request, no restart.
+
+# Stop switch: true = block EVERY write, whatever the rules below say.
+stop_switch: false
+
+# How long the fence waits for a person to approve (then it denies).
+approval_timeout_seconds: 60
+
+# Where every decision is recorded (one line per request).
+log_file: fence_log.jsonl
+
+# The PLC tool the fence sits in front of (any MCP server works here).
+downstream:
+  args: [plc_tool.py]          # started with the same Python as the fence
+
+# Tools that only look. Always allowed, still logged.
+read_tools: [list_tags, read_tag]
+
+# Tools that change the machine, and which arguments hold the tag and the value.
+write_tools:
+  write_tag: {tag_arg: name, value_arg: value}
+
+# Per-tag rules. A tag not listed here is blocked.
+# Options: allow, min, max, approve_above (gray zone), approve_always, reason.
+tags:
+  pump_speed:
+    allow: true
+    min: 0
+    max: 1500          # rpm, never above this
+    approve_above: 1200  # 1201 to 1500 waits for a person's OK
+  pump_running:
+    allow: true
+  safety_valve:
+    allow: false
+    reason: The safety valve is controlled by the safety system, never by AI.
