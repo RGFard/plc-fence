@@ -14,8 +14,21 @@ def load_rules():
     return yaml.safe_load(RULES_FILE.read_text())
 
 
-def decide(rules, tool, args):
-    """Return (decision, reason). decision is 'allow', 'block' or 'ask' (a person decides)."""
+def access_revoked(rules):
+    """True when a person has revoked the AI's access (old name: stop_switch)."""
+    return bool(rules.get("revoke_ai_access") or rules.get("stop_switch"))
+
+
+def decide(rules, tool, args, test_setup=False):
+    """Return (decision, reason). decision is 'allow', 'block' or 'ask' (a person decides).
+
+    test_setup: True only when the active PLC is listed under test_setups in
+    fence_rules.yaml (a simulator or test bench). On any other PLC the AI may
+    only read: online = read-only.
+    """
+    if access_revoked(rules):
+        return "block", "AI access is revoked: the AI can't read or write anything."
+
     if tool in rules.get("read_tools", []):
         return "allow", "read only"
 
@@ -23,8 +36,9 @@ def decide(rules, tool, args):
     if write is None:
         return "block", f"Tool '{tool}' is not on the fence's list of known tools."
 
-    if rules.get("stop_switch"):
-        return "block", "Stop switch is ON: all writes are blocked."
+    if not test_setup:
+        return "block", ("This PLC is not listed as a test setup, so the AI may only read it. "
+                         "Changes to real machines go through your normal process, outside the AI.")
 
     tag = args.get(write["tag_arg"])
     value = args.get(write["value_arg"])
