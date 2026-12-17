@@ -1,7 +1,13 @@
 # Safety fence rules. Edit and save: changes apply on the next request, no restart.
 
-# Stop switch: true = block EVERY write, whatever the rules below say.
-stop_switch: false
+# Revoke AI access: true = the AI can't read or write anything, right now.
+# This only cuts off the AI. It is NOT an emergency stop and doesn't stop any machine.
+revoke_ai_access: false
+
+# Test setups: the only PLCs (names from plc_settings.json) the AI may ever write to.
+# Simulators and test benches only. Any PLC not listed here is a real machine:
+# the AI can read it, every write is blocked.
+test_setups: [pretend_modbus, openplc, pretend_opcua, codesys]
 
 # How long the fence waits for a person to approve (then it denies).
 approval_timeout_seconds: 60

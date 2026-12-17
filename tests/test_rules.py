@@ -12,8 +12,8 @@ from fence_rules import decide, load_rules
 RULES = load_rules()  # the example fence_rules.yaml
 
 
-def check(tool, args, expected, rules=RULES):
-    decision, reason = decide(rules, tool, args)
+def check(tool, args, expected, rules=RULES, test_setup=True):
+    decision, reason = decide(rules, tool, args, test_setup)
     assert decision == expected, f"{tool} {args}: expected {expected}, got {decision} ({reason})"
 
 
@@ -45,10 +45,22 @@ def test_unknown_tool_blocks():
     check("delete_everything", {}, "block")
 
 
-def test_stop_switch_blocks_every_write():
+def test_real_plc_is_read_only():
+    # a PLC not listed under test_setups: reading is fine, every write is blocked
+    check("read_tag", {"name": "pump_speed"}, "allow", test_setup=False)
+    check("write_tag", {"name": "pump_speed", "value": 100}, "block", test_setup=False)
+    check("write_tag", {"name": "pump_running", "value": 1}, "block", test_setup=False)
+
+
+def test_revoke_ai_access_blocks_everything():
+    rules = {**RULES, "revoke_ai_access": True}
+    check("write_tag", {"name": "pump_speed", "value": 100}, "block", rules)
+    check("read_tag", {"name": "pump_speed"}, "block", rules)
+
+
+def test_old_stop_switch_name_still_works():
     rules = {**RULES, "stop_switch": True}
     check("write_tag", {"name": "pump_speed", "value": 100}, "block", rules)
-    check("read_tag", {"name": "pump_speed"}, "allow", rules)  # looking is still fine
 
 
 if __name__ == "__main__":

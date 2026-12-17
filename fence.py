@@ -2,6 +2,9 @@
 
     Claude Desktop -> fence.py -> plc_tool.py -> adapter -> PLC
 
+On a real PLC the AI may only read. Writes are possible only on a PLC listed
+under test_setups in fence_rules.yaml (a simulator or test bench).
+
 For every request it: loads fence_rules.yaml, decides allow, block or ask,
 asks a person on the approval page when needed (http://127.0.0.1:8765),
 writes one line to the log, and only forwards allowed requests.
@@ -22,6 +25,7 @@ from mcp.server.stdio import stdio_server
 
 import approval
 from fence_rules import decide, load_rules
+from plc_settings import get_plc
 
 HERE = Path(__file__).parent
 
@@ -48,7 +52,8 @@ async def main():
         async def on_call_tool(ctx, params):
             rules = load_rules()  # re-read every time, so edits apply instantly
             args = params.arguments or {}
-            decision, reason = decide(rules, params.name, args)
+            test_setup = get_plc()["name"] in rules.get("test_setups", [])  # not listed = real PLC = read-only
+            decision, reason = decide(rules, params.name, args, test_setup)
             decided_by = "rules"
             if decision == "ask":
                 answer = await approval.ask_person(
