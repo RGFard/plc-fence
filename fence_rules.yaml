@@ -4,8 +4,10 @@
 # This only cuts off the AI. It is NOT an emergency stop and doesn't stop any machine.
 revoke_ai_access: false
 
-# Writes are only ever possible on PLCs marked "test_setup": true in
-# plc_settings.json (simulators, test benches). On real PLCs the AI may only read.
+# Test setups: the only PLCs (names from plc_settings.json) the AI may ever write to.
+# Simulators and test benches only. Any PLC not listed here is a real machine:
+# the AI can read it, every write is blocked.
+test_setups: [pretend_modbus, openplc, pretend_opcua, codesys]
 
 # How long the fence waits for a person to approve (then it denies).
 approval_timeout_seconds: 60
