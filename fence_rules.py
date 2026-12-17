@@ -22,8 +22,8 @@ def access_revoked(rules):
 def decide(rules, tool, args, test_setup=False):
     """Return (decision, reason). decision is 'allow', 'block' or 'ask' (a person decides).
 
-    test_setup: True only when the active PLC is a simulator or test bench
-    ("test_setup": true in plc_settings.json). On any other PLC the AI may
+    test_setup: True only when the active PLC is listed under test_setups in
+    fence_rules.yaml (a simulator or test bench). On any other PLC the AI may
     only read: online = read-only.
     """
     if access_revoked(rules):
@@ -37,7 +37,7 @@ def decide(rules, tool, args, test_setup=False):
         return "block", f"Tool '{tool}' is not on the fence's list of known tools."
 
     if not test_setup:
-        return "block", ("This PLC is not marked as a test setup, so the AI may only read it. "
+        return "block", ("This PLC is not listed as a test setup, so the AI may only read it. "
                          "Changes to real machines go through your normal process, outside the AI.")
 
     tag = args.get(write["tag_arg"])

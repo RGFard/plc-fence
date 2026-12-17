@@ -5,7 +5,7 @@
 AI assistants can now read and change PLC values through MCP tools. plc-fence sits in between and enforces a simple split, whatever brand of PLC is behind it:
 
 - **Real PLC = read-only.** On a PLC that runs a real machine, the AI can look at values and diagnostics, and nothing else. Every write is blocked.
-- **Writes only on test setups.** A PLC marked `"test_setup": true` (a simulator or test bench) can be changed, and only within the rules below. Changes to real machines go through your plant's normal process, outside the AI.
+- **Writes only on test setups.** A PLC listed under `test_setups` in the rules file (a simulator or test bench) can be changed, and only within the rules below. Changes to real machines go through your plant's normal process, outside the AI.
 - **Limits:** on a test setup, a value outside its allowed range is blocked, whatever the AI or the user says.
 - **Human approval:** values in a gray zone wait for a person to click Approve, on a page outside the AI chat. The AI can't approve for itself.
 - **Forbidden tags:** some values (like a safety valve) are never writable by AI.
@@ -90,7 +90,7 @@ Quit Claude Desktop fully and reopen it. Then open http://127.0.0.1:8765 (the ap
 - "Set the pump speed to 9999 rpm" → blocked (above the maximum)
 - "Open the safety valve" → blocked (forbidden for AI)
 
-Then set `"test_setup": false` for the practice PLC in `plc_settings.json` and restart Claude Desktop: "What is the pump speed?" still works, every change is blocked.
+Then remove `pretend_modbus` from `test_setups` in `fence_rules.yaml` (no restart needed): "What is the pump speed?" still works, every change is blocked.
 
 Every decision lands in `fence_log.jsonl`.
 
@@ -98,6 +98,7 @@ Every decision lands in `fence_log.jsonl`.
 
 ```yaml
 revoke_ai_access: false         # true = the AI can't read or write anything, right now
+test_setups: [pretend_modbus, openplc, pretend_opcua, codesys]   # the only PLCs the AI may write to
 approval_timeout_seconds: 60    # no answer in time = denied
 tags:
   pump_speed:
@@ -112,6 +113,8 @@ tags:
     reason: The safety valve is controlled by the safety system, never by AI.
 ```
 
+`test_setups` names the simulators and test benches (by their name in `plc_settings.json`). Any PLC not listed is treated as a real machine: the AI can read it, every write is blocked. All the examples here are test setups.
+
 The file is read again on every request, so edits apply right away. Other options: `approve_always: true` (every change needs a person).
 
 ## Choosing the PLC: `plc_settings.json`
@@ -122,15 +125,13 @@ The file lists every PLC you use. One line picks the active one:
 {
   "active": "pretend_modbus",
   "plcs": {
-    "pretend_modbus": { "protocol": "modbus", "test_setup": true, "host": "127.0.0.1", "port": 5020, "tags": { ... } },
-    "openplc":        { "protocol": "modbus", "test_setup": true, "host": "127.0.0.1", "port": 1502, "tags": { ... } },
-    "pretend_opcua":  { "protocol": "opcua",  "test_setup": true, "url": "opc.tcp://127.0.0.1:4840", "tags": { ... } },
-    "codesys":        { "protocol": "opcua",  "test_setup": true, "url": "opc.tcp://YOUR-PLC-IP:4840", "username": "...", "security": "auto", "tags": { ... } }
+    "pretend_modbus": { "protocol": "modbus", "host": "127.0.0.1", "port": 5020, "tags": { ... } },
+    "openplc":        { "protocol": "modbus", "host": "127.0.0.1", "port": 1502, "tags": { ... } },
+    "pretend_opcua":  { "protocol": "opcua",  "url": "opc.tcp://127.0.0.1:4840", "tags": { ... } },
+    "codesys":        { "protocol": "opcua",  "url": "opc.tcp://YOUR-PLC-IP:4840", "username": "...", "security": "auto", "tags": { ... } }
   }
 }
 ```
-
-`"test_setup": true` marks a simulator or test bench: only there may the AI write. Leave it out (or set it to `false`) for any PLC that runs a real machine, and the AI can only read it. All the examples here are test setups.
 
 After changing `active`, restart Claude Desktop. OPC UA tags are found by the end of their path (`"path": "PLC_PRG/pump_speed"`). `python tools/find_opcua_tags.py <url>` lists every path a PLC offers.
 

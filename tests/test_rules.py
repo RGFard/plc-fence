@@ -46,7 +46,7 @@ def test_unknown_tool_blocks():
 
 
 def test_real_plc_is_read_only():
-    # a PLC not marked test_setup: reading is fine, every write is blocked
+    # a PLC not listed under test_setups: reading is fine, every write is blocked
     check("read_tag", {"name": "pump_speed"}, "allow", test_setup=False)
     check("write_tag", {"name": "pump_speed", "value": 100}, "block", test_setup=False)
     check("write_tag", {"name": "pump_running", "value": 1}, "block", test_setup=False)
