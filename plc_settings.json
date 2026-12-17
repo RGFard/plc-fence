@@ -5,6 +5,7 @@
     "pretend_modbus": {
       "about": "Practice PLC on this computer: python examples/pretend_modbus_plc.py",
       "protocol": "modbus",
+      "test_setup": true,
       "host": "127.0.0.1",
       "port": 5020,
       "tags": {
@@ -17,6 +18,7 @@
     "openplc": {
       "about": "OpenPLC Runtime v4 in Docker (see docs/setup-openplc.md)",
       "protocol": "modbus",
+      "test_setup": true,
       "host": "127.0.0.1",
       "port": 1502,
       "tags": {
@@ -29,6 +31,7 @@
     "pretend_opcua": {
       "about": "Practice OPC UA PLC on this computer: python examples/pretend_opcua_plc.py",
       "protocol": "opcua",
+      "test_setup": true,
       "url": "opc.tcp://127.0.0.1:4840",
       "tags": {
         "pump_speed":   {"path": "PLC_PRG/pump_speed", "unit": "rpm"},
@@ -38,8 +41,9 @@
     },
 
     "codesys": {
-      "about": "CODESYS Control Win on another computer (see docs/setup-codesys.md). Password goes in plc_secrets.json.",
+      "about": "CODESYS Control Win soft PLC on a test laptop (see docs/setup-codesys.md). Password goes in plc_secrets.json. Set test_setup to false (or remove it) for any PLC that runs a real machine: the AI can then only read.",
       "protocol": "opcua",
+      "test_setup": true,
       "url": "opc.tcp://YOUR-PLC-IP:4840",
       "username": "YOUR-CODESYS-USER",
       "security": "auto",

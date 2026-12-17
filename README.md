@@ -1,32 +1,36 @@
 # plc-fence
 
-**A safety fence between AI assistants and industrial PLCs.**
+**A rule layer between AI assistants and industrial PLCs, with rules the AI can't skip.**
 
-AI assistants can now read and change PLC values through MCP tools. plc-fence sits in between and decides what gets through, whatever brand of PLC is behind it:
+AI assistants can now read and change PLC values through MCP tools. plc-fence sits in between and enforces a simple split, whatever brand of PLC is behind it:
 
-- **Limits:** a value outside its allowed range is blocked, whatever the AI or the user says.
+- **Real PLC = read-only.** On a PLC that runs a real machine, the AI can look at values and diagnostics, and nothing else. Every write is blocked.
+- **Writes only on test setups.** A PLC marked `"test_setup": true` (a simulator or test bench) can be changed, and only within the rules below. Changes to real machines go through your plant's normal process, outside the AI.
+- **Limits:** on a test setup, a value outside its allowed range is blocked, whatever the AI or the user says.
 - **Human approval:** values in a gray zone wait for a person to click Approve, on a page outside the AI chat. The AI can't approve for itself.
 - **Forbidden tags:** some values (like a safety valve) are never writable by AI.
 - **Unknown means no:** tags and tools that have no rule are blocked.
-- **Stop switch:** one line in the rules file blocks every write, at once, without a restart.
-- **Record:** every request is logged, with what the fence decided and who decided it.
+- **Revoke AI access:** one line in the rules file cuts the AI off completely (no reads, no writes), without a restart. This only cuts off the AI. It is not an emergency stop.
+- **Record:** every request, reads included, is logged, with what the fence decided and who decided it.
+
+It is a layer in front of AI tools such as Claude, not a replacement for them: the AI does the work, the fence decides what it may touch.
 
 The rules use plain tag names (`pump_speed`), not addresses. The same rules work for every PLC, and each protocol has a small adapter.
 
-> **Not a safety system.** plc-fence is an extra layer in front of an AI. It is not a certified safety function and does not replace safety PLCs, interlocks, emergency stops or a risk assessment. It is experimental: use it on test setups and simulators.
+> **Not a safety system.** plc-fence is an extra layer in front of an AI. It is not a certified safety function and does not replace safety PLCs, interlocks, emergency stops or a risk assessment. It is experimental.
 
 ## Demo
 
 https://github.com/user-attachments/assets/fc58291b-976b-4f22-b957-85fe994b0627
 
-**[Watch the full demo on YouTube (6 min)](https://www.youtube.com/watch?v=3TUj1AV_mYI).** Claude on a Mac changes a CODESYS soft PLC running on a separate Windows laptop, over OPC UA. The fence lets 1100 rpm through, waits for a person to approve 1400, blocks 2000 and the safety valve, and stops every write once the stop switch is on.
+**[Watch the full demo on YouTube (6 min)](https://www.youtube.com/watch?v=3TUj1AV_mYI).** Claude on a Mac changes a CODESYS soft PLC running on a separate Windows laptop, over OPC UA. This is a **test setup**, which is the only place the AI may write. The fence lets 1100 rpm through, waits for a person to approve 1400, blocks 2000 and the safety valve, and stops every write once the switch (then called "stop switch", now "revoke AI access") is on. On a PLC not marked as a test setup, every one of those writes would be blocked.
 
 ## How it works
 
 ```
 AI assistant (Claude Desktop, or any MCP client)
       |
-  fence.py          rules (fence_rules.yaml), approval page, stop switch, log
+  fence.py          read-only on real PLCs, rules (fence_rules.yaml), approval page, revoke switch, log
       |
   plc_tool.py       list / read / write tags by name
       |
@@ -79,19 +83,21 @@ Add the fence to Claude Desktop's config file, using full paths. The file is `~/
 }
 ```
 
-Quit Claude Desktop fully and reopen it. Then open http://127.0.0.1:8765 (the approval page) and try these in a new chat:
+Quit Claude Desktop fully and reopen it. Then open http://127.0.0.1:8765 (the approval page) and try these in a new chat (the practice PLC is marked as a test setup, so writes are possible):
 
 - "Set the pump speed to 1200 rpm" → allowed
 - "Set the pump speed to 1300 rpm" → waits for you to click Approve
 - "Set the pump speed to 9999 rpm" → blocked (above the maximum)
 - "Open the safety valve" → blocked (forbidden for AI)
 
+Then set `"test_setup": false` for the practice PLC in `plc_settings.json` and restart Claude Desktop: "What is the pump speed?" still works, every change is blocked.
+
 Every decision lands in `fence_log.jsonl`.
 
 ## The rules: `fence_rules.yaml`
 
 ```yaml
-stop_switch: false              # true = block every write, right now
+revoke_ai_access: false         # true = the AI can't read or write anything, right now
 approval_timeout_seconds: 60    # no answer in time = denied
 tags:
   pump_speed:
@@ -116,13 +122,15 @@ The file lists every PLC you use. One line picks the active one:
 {
   "active": "pretend_modbus",
   "plcs": {
-    "pretend_modbus": { "protocol": "modbus", "host": "127.0.0.1", "port": 5020, "tags": { ... } },
-    "openplc":        { "protocol": "modbus", "host": "127.0.0.1", "port": 1502, "tags": { ... } },
-    "pretend_opcua":  { "protocol": "opcua",  "url": "opc.tcp://127.0.0.1:4840", "tags": { ... } },
-    "codesys":        { "protocol": "opcua",  "url": "opc.tcp://YOUR-PLC-IP:4840", "username": "...", "security": "auto", "tags": { ... } }
+    "pretend_modbus": { "protocol": "modbus", "test_setup": true, "host": "127.0.0.1", "port": 5020, "tags": { ... } },
+    "openplc":        { "protocol": "modbus", "test_setup": true, "host": "127.0.0.1", "port": 1502, "tags": { ... } },
+    "pretend_opcua":  { "protocol": "opcua",  "test_setup": true, "url": "opc.tcp://127.0.0.1:4840", "tags": { ... } },
+    "codesys":        { "protocol": "opcua",  "test_setup": true, "url": "opc.tcp://YOUR-PLC-IP:4840", "username": "...", "security": "auto", "tags": { ... } }
   }
 }
 ```
+
+`"test_setup": true` marks a simulator or test bench: only there may the AI write. Leave it out (or set it to `false`) for any PLC that runs a real machine, and the AI can only read it. All the examples here are test setups.
 
 After changing `active`, restart Claude Desktop. OPC UA tags are found by the end of their path (`"path": "PLC_PRG/pump_speed"`). `python tools/find_opcua_tags.py <url>` lists every path a PLC offers.
 
@@ -132,7 +140,7 @@ PLC passwords go in `plc_secrets.json` (copy `plc_secrets.example.json`). That f
 
 | Path | What it is |
 |---|---|
-| `fence.py` | The fence: the only thing the AI talks to |
+| `fence.py` | The fence: the only thing the AI talks to (read-only unless the PLC is a test setup) |
 | `fence_rules.py` / `fence_rules.yaml` | The rule checks / your rules |
 | `approval.py` | Approval page (http://127.0.0.1:8765) and desktop notification |
 | `plc_tool.py` | The PLC tool behind the fence (no rules of its own) |
