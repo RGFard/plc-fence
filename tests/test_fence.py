@@ -7,6 +7,7 @@ Starts and stops the pretend PLCs itself. The approval page is not tested here
 (it needs a person); test_rules.py checks that 1300 asks.
 """
 import asyncio
+import json
 import os
 import subprocess
 import sys
@@ -44,12 +45,34 @@ async def run(plc_name):
         r = await claude.call_tool("read_tag", {"name": "pump_speed"})
         assert r.content[0].text == "pump_speed = 1200", r.content[0].text  # 9999 never arrived
         try:
-            RULES.write_text(original.replace("stop_switch: false", "stop_switch: true"))
-            r = await claude.call_tool("write_tag", {"name": "pump_speed", "value": 800})
-            assert r.content[0].text.startswith("BLOCKED"), r.content[0].text
-            print("  BLOCKED write with the stop switch on")
+            RULES.write_text(original.replace("revoke_ai_access: false", "revoke_ai_access: true"))
+            for tool, args in [("write_tag", {"name": "pump_speed", "value": 800}),
+                               ("read_tag", {"name": "pump_speed"})]:
+                r = await claude.call_tool(tool, args)
+                assert r.content[0].text.startswith("BLOCKED"), r.content[0].text
+            print("  BLOCKED read and write with AI access revoked")
         finally:
             RULES.write_text(original)
+
+
+async def run_real_plc(plc_name):
+    """Same pretend PLC, but treated as a real machine (test_setup off): read-only."""
+    settings = ROOT / "plc_settings.json"
+    original = settings.read_text()
+    data = json.loads(original)
+    data["plcs"][plc_name]["test_setup"] = False
+    try:
+        settings.write_text(json.dumps(data, indent=2))
+        env = {**os.environ, "PLC_ACTIVE": plc_name}
+        params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "fence.py")], env=env, cwd=str(ROOT))
+        async with Client(params) as claude:
+            r = await claude.call_tool("read_tag", {"name": "pump_speed"})
+            assert r.content[0].text.startswith("pump_speed ="), r.content[0].text
+            r = await claude.call_tool("write_tag", {"name": "pump_speed", "value": 100})
+            assert r.content[0].text.startswith("BLOCKED"), r.content[0].text
+            print("  real PLC: read ok, write BLOCKED")
+    finally:
+        settings.write_text(original)
 
 
 def main():
@@ -60,6 +83,7 @@ def main():
         try:
             time.sleep(3)
             asyncio.run(run(plc_name))
+            asyncio.run(run_real_plc(plc_name))
         finally:
             plc.terminate()
             plc.wait()
