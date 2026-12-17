@@ -36,6 +36,14 @@ def test_limits_block():
     check("write_tag", {"name": "pump_speed", "value": "fast"}, "block")
 
 
+def test_non_finite_values_block():
+    # found by a maintainer testing on simulated PLCs: NaN passed the min/max check
+    for value in [float("nan"), "nan", float("inf"), "-inf"]:
+        check("write_tag", {"name": "pump_speed", "value": value}, "block")
+    no_limits = {**RULES, "tags": {**RULES["tags"], "pump_speed": {"allow": True}}}
+    check("write_tag", {"name": "pump_speed", "value": float("inf")}, "block", no_limits)
+
+
 def test_forbidden_and_unknown_tags_block():
     check("write_tag", {"name": "safety_valve", "value": 1}, "block")
     check("write_tag", {"name": "mystery", "value": 1}, "block")
