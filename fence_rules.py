@@ -3,6 +3,7 @@
 Kept separate so the rules can be tested on their own and reused in front of
 any PLC tool, whatever the brand.
 """
+import math
 from pathlib import Path
 
 import yaml
@@ -52,6 +53,8 @@ def decide(rules, tool, args, test_setup=False):
         number = float(value)
     except (TypeError, ValueError):
         return "block", f"Value '{value}' is not a number."
+    if not math.isfinite(number):  # NaN slips past < and >, so reject it (and infinity) here
+        return "block", f"Value '{value}' is not a finite number."
     if "min" in rule and number < rule["min"]:
         return "block", f"{tag} = {value} is below the minimum {rule['min']}."
     if "max" in rule and number > rule["max"]:
