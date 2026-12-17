@@ -7,6 +7,7 @@ Starts and stops the pretend PLCs itself. The approval page is not tested here
 (it needs a person); test_rules.py checks that 1300 asks.
 """
 import asyncio
+import json
 import os
 import subprocess
 import sys
@@ -73,6 +74,31 @@ async def run_real_plc(plc_name):
         RULES.write_text(original)
 
 
+async def run_active_switch():
+    """The PLC is locked at startup. Found by a maintainer: switching "active" while the
+    fence runs made it check the new PLC while the tool still wrote to the old one."""
+    settings_file, rules_original = ROOT / "plc_settings.json", RULES.read_text()
+    settings_original = settings_file.read_text()
+    data = json.loads(settings_original)
+    data["active"] = "pretend_modbus"  # treated as a real PLC below
+    env = {k: v for k, v in os.environ.items() if k != "PLC_ACTIVE"}
+    params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "fence.py")], env=env, cwd=str(ROOT))
+    try:
+        settings_file.write_text(json.dumps(data, indent=2))
+        RULES.write_text(rules_original.replace("test_setups: [pretend_modbus, openplc, pretend_opcua, codesys]",
+                                                "test_setups: [pretend_opcua]"))
+        async with Client(params) as claude:
+            await claude.call_tool("read_tag", {"name": "pump_speed"})  # fence is up, tool connected to Modbus
+            data["active"] = "pretend_opcua"  # a test setup, but the tool is still on Modbus
+            settings_file.write_text(json.dumps(data, indent=2))
+            r = await claude.call_tool("write_tag", {"name": "pump_speed", "value": 100})
+            assert r.content[0].text.startswith("BLOCKED"), r.content[0].text
+            print("  switching 'active' while running: write still BLOCKED (PLC locked at startup)")
+    finally:
+        settings_file.write_text(settings_original)
+        RULES.write_text(rules_original)
+
+
 def main():
     for plc_name, script in [("pretend_modbus", "pretend_modbus_plc.py"), ("pretend_opcua", "pretend_opcua_plc.py")]:
         print(f"{plc_name}:")
@@ -82,6 +108,8 @@ def main():
             time.sleep(3)
             asyncio.run(run(plc_name))
             asyncio.run(run_real_plc(plc_name))
+            if plc_name == "pretend_modbus":
+                asyncio.run(run_active_switch())
         finally:
             plc.terminate()
             plc.wait()

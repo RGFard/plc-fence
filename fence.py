@@ -38,11 +38,14 @@ def log(rules, entry):
 
 async def main():
     rules = load_rules()
+    # Lock the PLC at startup: the PLC tool connects once, so the fence must keep
+    # checking that same PLC, even if "active" in plc_settings.json changes later.
+    plc_name = get_plc()["name"]
     downstream = StdioServerParameters(
         command=rules["downstream"].get("command", sys.executable),
         args=[str(HERE / a) for a in rules["downstream"]["args"]],
         cwd=str(HERE),
-        env=dict(os.environ),  # passes settings like PLC_ACTIVE on to the PLC tool
+        env={**os.environ, "PLC_ACTIVE": plc_name},  # the PLC tool connects to the locked PLC
     )
     async with Client(downstream) as plc_tool:
 
@@ -52,7 +55,7 @@ async def main():
         async def on_call_tool(ctx, params):
             rules = load_rules()  # re-read every time, so edits apply instantly
             args = params.arguments or {}
-            test_setup = get_plc()["name"] in rules.get("test_setups", [])  # not listed = real PLC = read-only
+            test_setup = plc_name in rules.get("test_setups", [])  # not listed = real PLC = read-only
             decision, reason = decide(rules, params.name, args, test_setup)
             decided_by = "rules"
             if decision == "ask":
@@ -62,7 +65,7 @@ async def main():
                 decision = "allow" if answer == "approved" else "block"
                 reason = {"approved": "approved by a person", "denied": "denied by a person",
                           "timeout": "no one approved in time"}[answer] + f" ({reason})"
-            log(rules, {"tool": params.name, "args": args, "decision": decision,
+            log(rules, {"plc": plc_name, "tool": params.name, "args": args, "decision": decision,
                         "decided_by": decided_by, "reason": reason})
             if decision == "block":
                 return types.CallToolResult(
