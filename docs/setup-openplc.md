@@ -53,7 +53,7 @@ On macOS, run `brew install --cask openplc-editor`. Other systems: see [the rele
 
 ## 6. Point plc-fence at it
 
-1. In `plc_settings.json`, set `"active": "openplc"`.
+1. In `plc_settings.json`, set `"active": "openplc"`. If this is a test setup and you want the AI to change values, add `openplc: 127.0.0.1:1502` under `test_setups` in `fence_rules.yaml`. Without it, the AI can only read.
 2. Run `python tools/check_plc.py pump_speed 1200`. The Editor's code view shows 1200 live.
 3. Restart Claude Desktop. On macOS, run `pkill -f fence.py` first, so no old fence copy keeps running.
 

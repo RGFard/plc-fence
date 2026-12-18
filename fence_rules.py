@@ -15,6 +15,25 @@ def load_rules():
     return yaml.safe_load(RULES_FILE.read_text())
 
 
+def plc_address(plc):
+    """Where a PLC lives, as written in plc_settings.json: the OPC UA url, or host:port."""
+    if plc.get("url"):
+        return str(plc["url"]).strip()
+    return f"{plc.get('host', '')}:{plc.get('port', '')}"
+
+
+def is_test_setup(rules, plc):
+    """True only if this PLC's name is under test_setups AND its address still matches.
+
+    Pointing a test-setup name at another address (say, a production PLC) makes it a
+    real PLC again: read-only. Anything missing or in an unknown format is read-only too.
+    """
+    setups = rules.get("test_setups")
+    if not isinstance(setups, dict) or plc.get("name") not in setups:
+        return False
+    return str(setups[plc["name"]]).strip().lower() == plc_address(plc).lower()
+
+
 def access_revoked(rules):
     """True when a person has revoked the AI's access (old name: stop_switch)."""
     return bool(rules.get("revoke_ai_access") or rules.get("stop_switch"))
@@ -24,7 +43,7 @@ def decide(rules, tool, args, test_setup=False):
     """Return (decision, reason). decision is 'allow', 'block' or 'ask' (a person decides).
 
     test_setup: True only when the active PLC is listed under test_setups in
-    fence_rules.yaml (a simulator or test bench). On any other PLC the AI may
+    fence_rules.yaml with its current address (see is_test_setup). On any other PLC the AI may
     only read: online = read-only.
     """
     if access_revoked(rules):
