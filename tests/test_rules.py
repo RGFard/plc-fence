@@ -2,12 +2,16 @@
 
     python tests/test_rules.py      (or: pytest tests)
 """
+import os
 import sys
 from pathlib import Path
+
+os.environ["PLC_FENCE_NO_LOCAL"] = "1"  # use only the shared example files, never your private ones
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from fence_rules import decide, is_test_setup, load_rules
+from local_files import merge
 
 RULES = load_rules()  # the example fence_rules.yaml
 
@@ -72,6 +76,14 @@ def test_test_setup_needs_name_and_matching_address():
     assert not is_test_setup(RULES, {"name": "codesys", "url": "opc.tcp://192.168.1.98:4840"})
     assert not is_test_setup({}, sim)
     assert not is_test_setup({"test_setups": ["pretend_modbus"]}, sim)
+
+
+def test_local_file_adds_to_shared_rules():
+    local = {"test_setups": {"codesys": "opc.tcp://192.168.1.98:4840"}, "tags": {"pump_speed": {"max": 1000}}}
+    rules = merge(RULES, local)
+    assert set(rules["test_setups"]) == {"pretend_modbus", "pretend_opcua", "codesys"}
+    assert rules["tags"]["pump_speed"]["max"] == 1000 and rules["tags"]["pump_speed"]["min"] == 0
+    assert rules["tags"]["safety_valve"]["allow"] is False  # untouched entries stay
 
 
 def test_revoke_ai_access_blocks_everything():
