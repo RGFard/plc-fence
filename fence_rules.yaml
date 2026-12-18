@@ -4,10 +4,15 @@
 # This only cuts off the AI. It is NOT an emergency stop and doesn't stop any machine.
 revoke_ai_access: false
 
-# Test setups: the only PLCs (names from plc_settings.json) the AI may ever write to.
-# Simulators and test benches only. Any PLC not listed here is a real machine:
-# the AI can read it, every write is blocked.
-test_setups: [pretend_modbus, openplc, pretend_opcua, codesys]
+# Test setups: the only PLCs the AI may ever write to. Simulators and test benches only.
+# Each line is a PLC name from plc_settings.json and its address there (OPC UA url, or host:port).
+# If the address in plc_settings.json changes, that PLC is no longer a test setup.
+# Any PLC not listed here is a real machine: the AI can read it, every write is blocked.
+test_setups:
+  pretend_modbus: 127.0.0.1:5020
+  pretend_opcua: opc.tcp://127.0.0.1:4840
+  # openplc: 127.0.0.1:1502               # add your own test PLCs like this
+  # codesys: opc.tcp://192.168.1.50:4840
 
 # How long the fence waits for a person to approve (then it denies).
 approval_timeout_seconds: 60
