@@ -1,4 +1,5 @@
 # Safety fence rules. Edit and save: changes apply on the next request, no restart.
+# Your own values (test setups, limits) go in fence_rules.local.yaml, which git ignores.
 
 # Revoke AI access: true = the AI can't read or write anything, right now.
 # This only cuts off the AI. It is NOT an emergency stop and doesn't stop any machine.
@@ -11,8 +12,7 @@ revoke_ai_access: false
 test_setups:
   pretend_modbus: 127.0.0.1:5020
   pretend_opcua: opc.tcp://127.0.0.1:4840
-  # openplc: 127.0.0.1:1502               # add your own test PLCs like this
-  # codesys: opc.tcp://192.168.1.50:4840
+  # add your own test PLCs in fence_rules.local.yaml (see fence_rules.local.example.yaml)
 
 # How long the fence waits for a person to approve (then it denies).
 approval_timeout_seconds: 60
