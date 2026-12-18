@@ -8,11 +8,17 @@ from pathlib import Path
 
 import yaml
 
+from local_files import merge, use_local
+
 RULES_FILE = Path(__file__).parent / "fence_rules.yaml"
+LOCAL_RULES_FILE = Path(__file__).parent / "fence_rules.local.yaml"  # private: your own rules
 
 
 def load_rules():
-    return yaml.safe_load(RULES_FILE.read_text())
+    rules = yaml.safe_load(RULES_FILE.read_text())
+    if use_local() and LOCAL_RULES_FILE.exists():
+        rules = merge(rules, yaml.safe_load(LOCAL_RULES_FILE.read_text()) or {})
+    return rules
 
 
 def plc_address(plc):

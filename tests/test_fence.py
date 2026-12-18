@@ -19,6 +19,7 @@ from mcp import Client
 from mcp.client.stdio import StdioServerParameters
 
 ROOT = Path(__file__).parent.parent
+os.environ["PLC_FENCE_NO_LOCAL"] = "1"  # use only the shared example files, never your private ones
 RULES = ROOT / "fence_rules.yaml"
 
 CASES = [  # (tool, args, should it be blocked?)

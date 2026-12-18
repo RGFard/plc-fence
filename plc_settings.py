@@ -1,6 +1,7 @@
 """Reads plc_settings.json: every PLC you use, and which one is active.
 
-To switch PLCs, change the "active" line in plc_settings.json, then restart
+Your own PLCs go in plc_settings.local.json (private, see local_files.py).
+To switch PLCs, change the "active" line (in the local file if you have one), then restart
 Claude Desktop. (For a quick test you can also set the PLC_ACTIVE
 environment variable, which wins over the file.)
 """
@@ -8,13 +9,19 @@ import json
 import os
 from pathlib import Path
 
+from local_files import merge, use_local
+
 HERE = Path(__file__).parent
 SETTINGS_FILE = HERE / "plc_settings.json"
+LOCAL_FILE = HERE / "plc_settings.local.json"  # private: your own PLCs (see local_files.py)
 SECRETS_FILE = HERE / "plc_secrets.json"  # private: never put it on GitHub
 
 
 def load_settings():
-    return json.loads(SETTINGS_FILE.read_text())
+    settings = json.loads(SETTINGS_FILE.read_text())
+    if use_local() and LOCAL_FILE.exists():
+        settings = merge(settings, json.loads(LOCAL_FILE.read_text()))
+    return settings
 
 
 def get_plc(name=None):
