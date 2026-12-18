@@ -60,8 +60,9 @@ async def run_real_plc(plc_name):
     """Same pretend PLC, but not listed under test_setups: read-only."""
     original = RULES.read_text()
     try:
-        RULES.write_text(original.replace("test_setups: [", "test_setups: [nothing_here, ").replace(f" {plc_name},", "").replace(f" {plc_name}]", "]"))
-        assert plc_name not in yaml.safe_load(RULES.read_text())["test_setups"]
+        rules = yaml.safe_load(original)
+        rules["test_setups"].pop(plc_name)
+        RULES.write_text(yaml.safe_dump(rules))
         env = {**os.environ, "PLC_ACTIVE": plc_name}
         params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "fence.py")], env=env, cwd=str(ROOT))
         async with Client(params) as claude:
@@ -85,8 +86,9 @@ async def run_active_switch():
     params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "fence.py")], env=env, cwd=str(ROOT))
     try:
         settings_file.write_text(json.dumps(data, indent=2))
-        RULES.write_text(rules_original.replace("test_setups: [pretend_modbus, openplc, pretend_opcua, codesys]",
-                                                "test_setups: [pretend_opcua]"))
+        rules = yaml.safe_load(rules_original)
+        rules["test_setups"].pop("pretend_modbus")
+        RULES.write_text(yaml.safe_dump(rules))
         async with Client(params) as claude:
             await claude.call_tool("read_tag", {"name": "pump_speed"})  # fence is up, tool connected to Modbus
             data["active"] = "pretend_opcua"  # a test setup, but the tool is still on Modbus
@@ -97,6 +99,23 @@ async def run_active_switch():
     finally:
         settings_file.write_text(settings_original)
         RULES.write_text(rules_original)
+
+
+async def run_moved_address():
+    """A test-setup name pointed at another address (say, a real PLC) is read-only again."""
+    settings_file, settings_original = ROOT / "plc_settings.json", (ROOT / "plc_settings.json").read_text()
+    data = json.loads(settings_original)
+    data["plcs"]["pretend_modbus"]["host"] = "localhost"  # same PLC, but not the listed address
+    env = {**os.environ, "PLC_ACTIVE": "pretend_modbus"}
+    params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "fence.py")], env=env, cwd=str(ROOT))
+    try:
+        settings_file.write_text(json.dumps(data, indent=2))
+        async with Client(params) as claude:
+            r = await claude.call_tool("write_tag", {"name": "pump_speed", "value": 100})
+            assert r.content[0].text.startswith("BLOCKED"), r.content[0].text
+            print("  test-setup name with a changed address: write BLOCKED")
+    finally:
+        settings_file.write_text(settings_original)
 
 
 def main():
@@ -110,6 +129,7 @@ def main():
             asyncio.run(run_real_plc(plc_name))
             if plc_name == "pretend_modbus":
                 asyncio.run(run_active_switch())
+                asyncio.run(run_moved_address())
         finally:
             plc.terminate()
             plc.wait()

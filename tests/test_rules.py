@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from fence_rules import decide, load_rules
+from fence_rules import decide, is_test_setup, load_rules
 
 RULES = load_rules()  # the example fence_rules.yaml
 
@@ -58,6 +58,20 @@ def test_real_plc_is_read_only():
     check("read_tag", {"name": "pump_speed"}, "allow", test_setup=False)
     check("write_tag", {"name": "pump_speed", "value": 100}, "block", test_setup=False)
     check("write_tag", {"name": "pump_running", "value": 1}, "block", test_setup=False)
+
+
+def test_test_setup_needs_name_and_matching_address():
+    sim = {"name": "pretend_modbus", "host": "127.0.0.1", "port": 5020}
+    assert is_test_setup(RULES, sim)
+    # same name pointed at another PLC (e.g. a production one): read-only again
+    assert not is_test_setup(RULES, {**sim, "host": "10.0.0.7"})
+    opc = {"name": "pretend_opcua", "url": "opc.tcp://127.0.0.1:4840"}
+    assert is_test_setup(RULES, opc)
+    assert not is_test_setup(RULES, {**opc, "url": "opc.tcp://192.168.1.98:4840"})
+    # not listed, list missing, or the old list-of-names format: read-only
+    assert not is_test_setup(RULES, {"name": "codesys", "url": "opc.tcp://192.168.1.98:4840"})
+    assert not is_test_setup({}, sim)
+    assert not is_test_setup({"test_setups": ["pretend_modbus"]}, sim)
 
 
 def test_revoke_ai_access_blocks_everything():
