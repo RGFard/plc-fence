@@ -1,5 +1,7 @@
 # Private: never on GitHub
 plc_secrets.json
+plc_settings.local.json
+fence_rules.local.yaml
 pki/
 *.pem
 *.der

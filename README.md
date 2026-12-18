@@ -137,7 +137,27 @@ The file lists every PLC you use. One line picks the active one:
 
 After changing `active`, restart Claude Desktop. OPC UA tags are found by the end of their path (`"path": "PLC_PRG/pump_speed"`). `python tools/find_opcua_tags.py <url>` lists every path a PLC offers.
 
-PLC passwords go in `plc_secrets.json` (copy `plc_secrets.example.json`). That file and the `pki/` folder (this computer's OPC UA certificate) are in `.gitignore`. Never share them.
+### Your own PLCs: private files
+
+Don't edit the shared files for your own setup. Put your values in two private files next to them, which git ignores, so `git pull` always works:
+
+| Private file | Start from | Holds |
+|---|---|---|
+| `plc_settings.local.json` | `plc_settings.local.example.json` | Your PLC addresses, users, and which PLC is `active` |
+| `fence_rules.local.yaml` | `fence_rules.local.example.yaml` | Your test setups and any limits of your own |
+
+Entries in a private file replace the same entries in the shared file; everything else still comes from the shared file. For example, a CODESYS test laptop:
+
+```json
+{ "active": "codesys", "plcs": { "codesys": { "url": "opc.tcp://192.168.1.50:4840", "username": "your-user" } } }
+```
+
+```yaml
+test_setups:
+  codesys: opc.tcp://192.168.1.50:4840
+```
+
+PLC passwords go in `plc_secrets.json` (copy `plc_secrets.example.json`). That file, the two private files and the `pki/` folder (this computer's OPC UA certificate) are in `.gitignore`. Never share them.
 
 ## Folder map
 
@@ -148,6 +168,7 @@ PLC passwords go in `plc_secrets.json` (copy `plc_secrets.example.json`). That f
 | `approval.py` | Approval page (http://127.0.0.1:8765) and desktop notification |
 | `plc_tool.py` | The PLC tool behind the fence (no rules of its own) |
 | `plc_adapters.py`, `plc_settings.py` | Pick the adapter, read the settings |
+| `local_files.py` | Reads your private `*.local.*` files on top of the shared ones |
 | `adapters/` | One file per protocol, plus `opcua_connect.py` for login and encryption |
 | `examples/` | Pretend PLCs and the pump programs for OpenPLC and CODESYS |
 | `tools/` | `check_plc.py` (talks to the PLC directly, without the fence: for setup only), `find_opcua_tags.py` |
