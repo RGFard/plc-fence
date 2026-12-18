@@ -5,7 +5,7 @@
 AI assistants can now read and change PLC values through MCP tools. plc-fence sits in between and enforces a simple split, whatever brand of PLC is behind it:
 
 - **Real PLC = read-only.** On a PLC that runs a real machine, the AI can look at values and diagnostics, and nothing else. Every write is blocked.
-- **Writes only on test setups.** A PLC listed under `test_setups` in the rules file (a simulator or test bench) can be changed, and only within the rules below. Changes to real machines go through your plant's normal process, outside the AI.
+- **Writes only on test setups.** A PLC listed under `test_setups` in the rules file, with its address (a simulator or test bench), can be changed, and only within the rules below. Changes to real machines go through your plant's normal process, outside the AI.
 - **Limits:** on a test setup, a value outside its allowed range is blocked, whatever the AI or the user says.
 - **Human approval:** values in a gray zone wait for a person to click Approve, on a page outside the AI chat. The AI can't approve for itself.
 - **Forbidden tags:** some values (like a safety valve) are never writable by AI.
@@ -98,7 +98,9 @@ Every decision lands in `fence_log.jsonl`.
 
 ```yaml
 revoke_ai_access: false         # true = the AI can't read or write anything, right now
-test_setups: [pretend_modbus, openplc, pretend_opcua, codesys]   # the only PLCs the AI may write to
+test_setups:                    # the only PLCs the AI may write to: name and address
+  pretend_modbus: 127.0.0.1:5020
+  pretend_opcua: opc.tcp://127.0.0.1:4840
 approval_timeout_seconds: 60    # no answer in time = denied
 tags:
   pump_speed:
@@ -113,7 +115,7 @@ tags:
     reason: The safety valve is controlled by the safety system, never by AI.
 ```
 
-`test_setups` names the simulators and test benches (by their name in `plc_settings.json`). Any PLC not listed is treated as a real machine: the AI can read it, every write is blocked. All the examples here are test setups.
+`test_setups` lists the simulators and test benches: their name in `plc_settings.json` and their address there (OPC UA url, or host:port). Any PLC not listed is treated as a real machine: the AI can read it, every write is blocked. If someone points a listed name at another address (for example a production PLC), it stops being a test setup. Forgetting this setting is safe: with nothing listed, every PLC is read-only. Out of the box only the two pretend PLCs on your own computer are test setups; add OpenPLC or a test CODESYS laptop yourself.
 
 The file is read again on every request, so edits apply right away. Other options: `approve_always: true` (every change needs a person).
 

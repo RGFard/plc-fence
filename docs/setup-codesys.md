@@ -29,7 +29,7 @@ Tested with CODESYS Development System V3.5 SP2x and CODESYS Control Win V3 x64,
    ```
    The first run creates this computer's certificate in `pki/`. If it says the PLC **doesn't trust our certificate**, go to the Security Screen on the PLC computer and move the **plc-fence** certificate from **Quarantined** to **Trusted**. Then run the command again.
 2. It should list paths ending in `PLC_PRG/pump_speed`, `PLC_PRG/pump_running` and `PLC_PRG/safety_valve`.
-3. In `plc_settings.json`, fill in the `codesys` entry: put the IP in `url` and your user in `username`. Then set `"active": "codesys"`.
+3. In `plc_settings.json`, fill in the `codesys` entry: put the IP in `url` and your user in `username`. Then set `"active": "codesys"`. If this is a test laptop and you want the AI to change values, add `codesys: opc.tcp://YOUR-PLC-IP:4840` (the same url) under `test_setups` in `fence_rules.yaml`. Without it, the AI can only read.
 4. Copy `plc_secrets.example.json` to `plc_secrets.json` and put in the password. Never share this file.
 5. Run `python tools/check_plc.py`. It lists the three values, read from CODESYS.
 6. Restart Claude Desktop (`pkill -f fence.py` first on macOS).
