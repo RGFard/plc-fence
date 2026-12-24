@@ -172,8 +172,12 @@ PLC passwords go in `plc_secrets.json` (copy `plc_secrets.example.json`). That f
 | `adapters/` | One file per protocol, plus `opcua_connect.py` for login and encryption |
 | `examples/` | Pretend PLCs and the pump programs for OpenPLC and CODESYS |
 | `tools/` | `check_plc.py` (talks to the PLC directly, without the fence: for setup only), `find_opcua_tags.py` |
-| `tests/` | Rule tests and end-to-end tests |
-| `docs/` | Setup guides |
+| `tests/` | Rule tests, end-to-end tests, and the NaN / PLC-switch repro from the TIA Portal Openness MCP maintainer |
+| `docs/` | Setup guides, and the draft [rule check API](docs/check-api.md) for program changes |
+
+## Coming next: rule check for program changes
+
+The fence checks live value writes. For tools that import, modify, delete, compile or download PLC blocks, a local `/check` API is planned so any server (C#, Python, ...) can ask the same rules first. Draft for review: [docs/check-api.md](docs/check-api.md).
 
 ## Adding a protocol
 

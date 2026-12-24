@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/RGFard/plc-fence/docs/check-api.schema.json",
+  "title": "plc-fence rule check API v1 (draft)",
+  "$defs": {
+    "version": { "const": "1" },
+    "tristate": { "oneOf": [ { "type": "boolean" }, { "const": "unknown" } ] },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "file": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      },
+      "additionalProperties": false
+    },
+    "files": { "type": "array", "items": { "$ref": "#/$defs/file" } },
+    "request_id": { "type": "string", "minLength": 16 },
+    "time": { "type": "string", "format": "date-time" },
+
+    "CheckRequest": {
+      "description": "POST /check",
+      "type": "object",
+      "required": ["version", "caller", "tool_name", "operation", "target_plc", "blocks", "safety_blocks", "live_download"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "caller": { "type": "string", "minLength": 1 },
+        "tool_name": { "type": "string", "minLength": 1 },
+        "operation": { "enum": ["import", "modify", "delete", "compile", "download"] },
+        "target_plc": {
+          "type": "object",
+          "required": ["project", "cpu"],
+          "properties": {
+            "project": { "type": "string", "minLength": 1 },
+            "cpu": { "type": "string", "minLength": 1 },
+            "address": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "blocks": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "files": { "$ref": "#/$defs/files" },
+        "safety_blocks": { "$ref": "#/$defs/tristate" },
+        "live_download": { "$ref": "#/$defs/tristate" },
+        "summary": { "type": "string", "maxLength": 500 }
+      },
+      "additionalProperties": false
+    },
+
+    "CheckResponse": {
+      "description": "Answer to POST /check",
+      "type": "object",
+      "required": ["version", "decision", "reason"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "decision": { "enum": ["allow", "block", "ask"] },
+        "reason": { "type": "string" },
+        "rule": { "type": "string" },
+        "request_id": { "$ref": "#/$defs/request_id" },
+        "approval_url": { "type": "string" },
+        "expires_at": { "$ref": "#/$defs/time" }
+      },
+      "if": { "properties": { "decision": { "const": "ask" } } },
+      "then": { "required": ["request_id", "approval_url", "expires_at"] }
+    },
+
+    "StatusResponse": {
+      "description": "Answer to GET /check/{request_id}",
+      "type": "object",
+      "required": ["version", "request_id", "status", "reason"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "request_id": { "$ref": "#/$defs/request_id" },
+        "status": { "enum": ["pending", "allow", "block", "expired"] },
+        "reason": { "type": "string" },
+        "expires_at": { "$ref": "#/$defs/time" }
+      }
+    },
+
+    "UseRequest": {
+      "description": "POST /check/{request_id}/use, right before the change",
+      "type": "object",
+      "required": ["version", "files"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "files": { "$ref": "#/$defs/files" }
+      },
+      "additionalProperties": false
+    },
+
+    "UseResponse": {
+      "description": "Answer to POST /check/{request_id}/use. allow at most once per request_id.",
+      "type": "object",
+      "required": ["version", "decision", "reason"],
+      "properties": {
+        "version": { "$ref": "#/$defs/version" },
+        "decision": { "enum": ["allow", "block"] },
+        "reason": { "type": "string" }
+      }
+    }
+  }
+}
