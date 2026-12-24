@@ -83,7 +83,7 @@ Add the fence to Claude Desktop's config file, using full paths. The file is `~/
 }
 ```
 
-Quit Claude Desktop fully and reopen it. Then open http://127.0.0.1:8765 (the approval page) and try these in a new chat (the practice PLC is marked as a test setup, so writes are possible):
+Quit Claude Desktop fully and reopen it. Then open http://127.0.0.1:8765 (the approval page; paste the key from `.fence_secrets/approver_key` the first time) and try these in a new chat (the practice PLC is marked as a test setup, so writes are possible):
 
 - "Set the pump speed to 1200 rpm" → allowed
 - "Set the pump speed to 1300 rpm" → waits for you to click Approve
@@ -165,19 +165,26 @@ PLC passwords go in `plc_secrets.json` (copy `plc_secrets.example.json`). That f
 |---|---|
 | `fence.py` | The fence: the only thing the AI talks to (read-only unless the PLC is a test setup) |
 | `fence_rules.py` / `fence_rules.yaml` | The rule checks / your rules |
-| `approval.py` | Approval page (http://127.0.0.1:8765) and desktop notification |
+| `approval.py` | Approval page (http://127.0.0.1:8765, approver key) and desktop notification |
+| `check_server.py`, `check_cli.py`, `check_rules.py` | The `/check` API for program changes, its CLI, and its rules |
 | `plc_tool.py` | The PLC tool behind the fence (no rules of its own) |
 | `plc_adapters.py`, `plc_settings.py` | Pick the adapter, read the settings |
 | `local_files.py` | Reads your private `*.local.*` files on top of the shared ones |
 | `adapters/` | One file per protocol, plus `opcua_connect.py` for login and encryption |
 | `examples/` | Pretend PLCs and the pump programs for OpenPLC and CODESYS |
 | `tools/` | `check_plc.py` (talks to the PLC directly, without the fence: for setup only), `find_opcua_tags.py` |
-| `tests/` | Rule tests, end-to-end tests, and the NaN / PLC-switch repro from the TIA Portal Openness MCP maintainer |
-| `docs/` | Setup guides, and the draft [rule check API](docs/check-api.md) for program changes |
+| `tests/` | Rule tests, `/check` tests, end-to-end tests, and the NaN / PLC-switch repro from the TIA Portal Openness MCP maintainer |
+| `docs/` | Setup guides, and the [rule check API](docs/check-api.md) for program changes |
 
-## Coming next: rule check for program changes
+## Program changes: the `/check` API
 
-The fence checks live value writes. For tools that import, modify, delete, compile or download PLC blocks, a local `/check` API is planned so any server (C#, Python, ...) can ask the same rules first. Draft for review: [docs/check-api.md](docs/check-api.md).
+The fence checks live value writes. Tools that import, modify, delete, compile or download PLC blocks (for example a TIA Portal server, in any language) ask a local `/check` API first, with the same rules file and the same log. Out of the box every PLC program is hands off; you list your test projects under `program_changes.test_targets`. Details: [docs/check-api.md](docs/check-api.md).
+
+```bash
+python check_server.py        # only needed when the fence isn't running
+```
+
+The approval page now asks for an approver key once per browser (`.fence_secrets/approver_key`, made on first start). Keep it from the AI.
 
 ## Adding a protocol
 

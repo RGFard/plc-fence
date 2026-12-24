@@ -5,3 +5,9 @@
 test_setups:
   codesys: opc.tcp://192.168.1.50:4840
   # openplc: 127.0.0.1:1502
+
+# Your own test PLC projects for program changes (the /check API):
+# "project/cpu": the PLC's address, or "" to skip the address check.
+program_changes:
+  test_targets:
+    Line3_test.ap21/PLC_1: 192.168.0.10
