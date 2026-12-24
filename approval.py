@@ -159,6 +159,9 @@ app = Starlette(routes=[Route("/", page),
 
 
 async def run_page():
+    import check_server
+    check_server.check_token()  # make both keys at start, so PLC tools and people can read them right away
+    _approver_key()
     # access_log off and no stdout use: stdout belongs to the MCP connection
     config = uvicorn.Config(app, host="127.0.0.1", port=PORT, log_level="warning", access_log=False, lifespan="off")
     try:
