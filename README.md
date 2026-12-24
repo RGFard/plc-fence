@@ -197,6 +197,10 @@ Write `adapters/<protocol>_adapter.py` with a class offering `list_tags()`, `rea
 - For OPC UA, prefer a user login with encryption (`"security": "auto"` picks the strongest the PLC offers).
 - The AI can still read everything the PLC tool can read. Limit which tags you list in `plc_settings.json`.
 
+## Thanks
+
+Thanks to the maintainer of [TIA_Portal_Openness_MCP](https://github.com/bulaofen0036-coder/TIA_Portal_Openness_MCP) for testing plc-fence on simulators, finding the NaN and PLC-switch bugs, writing the reproduction test in `tests/`, and shaping the `/check` API design ([discussion #78](https://github.com/bulaofen0036-coder/TIA_Portal_Openness_MCP/discussions/78)).
+
 ## License
 
 Apache 2.0. See [LICENSE](LICENSE).
