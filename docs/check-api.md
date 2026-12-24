@@ -54,10 +54,25 @@ Header: `Authorization: Bearer <check token>`
 | `operation` | yes | `import`, `modify`, `delete`, `compile` or `download`. |
 | `target_plc` | yes | `project` and `cpu`. `address` if known. |
 | `blocks` | yes | Affected block names. Can be empty for `compile`. |
-| `files` | no | Each file with its SHA-256 (lowercase hex). Stored with the approval. |
+| `files` | no | Each file with its SHA-256 (lowercase hex). Stored with the approval. `path` can be a virtual name (see below). |
 | `safety_blocks` | yes | `true`, `false` or `"unknown"`. Unknown is never treated as no. |
 | `live_download` | yes | `true`, `false` or `"unknown"`. Same rule. |
 | `summary` | no | Short human text shown on the approval page. |
+
+### Files that aren't files
+
+`path` is just a name the fence compares, so it doesn't have to exist on disk:
+
+- **Inline source** (a tool that takes JSON or generated code as arguments): use a
+  virtual name and the SHA-256 of the serialized payload, for example
+  `{"path": "inline:PlcBuildAndImport/FB_Pump", "sha256": "<hash of the JSON or source>"}`.
+- **Download** (the compiled program already in the project, no external files):
+  `files` can be left out. To guard against edits between approval and download,
+  send a build fingerprint as a virtual entry, for example
+  `{"path": "build:Line3_test/PLC_1", "sha256": "<compile or VCI snapshot hash>"}`.
+  If the fingerprint at `/use` differs, the approval is not used.
+
+Whatever you send at `/check` must be sent again, the same, at `/use`.
 
 ## 2. Answer
 
@@ -136,7 +151,7 @@ program_changes:
   import: ask
   modify: ask
   delete: ask            # removing a block is its own risk
-  compile: allow
+  compile: allow         # builds the project; doesn't touch the PLC (logged)
   download: ask
   live_download: block   # download to a running PLC
   safety_blocks: block   # F-blocks: never through the AI
