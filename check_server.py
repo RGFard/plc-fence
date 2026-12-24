@@ -29,7 +29,6 @@ from pathlib import Path
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-import approval
 import check_rules
 from fence_rules import load_rules
 
@@ -212,6 +211,8 @@ routes = [
     Route("/check/{rid}", get_check, methods=["GET"]),
     Route("/check/{rid}/use", use_check, methods=["POST"]),
 ]
+
+import approval  # noqa: E402  (imported last: approval.py imports `routes` from this file)
 
 
 if __name__ == "__main__":
