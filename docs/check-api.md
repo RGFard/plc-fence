@@ -1,6 +1,8 @@
 # Rule check API (`/check`), draft v1
 
-**Status: draft for review. Not built yet.** The fields below may still change.
+**Status: v1, built and tested (`check_server.py`, `check_cli.py`, `check_rules.py`, `tests/test_check.py`).** Fields may still change after review.
+
+**Run it:** the routes are on the approval page, so they run whenever the fence runs. Without the fence (say, only a TIA Portal server on this PC): `python check_server.py`. Then add your test PLC projects under `program_changes.test_targets` in `fence_rules.local.yaml`.
 
 The fence proxy checks **live value writes**. Some tools change the **PLC
 program** instead: they import, modify, delete, compile or download blocks. Their
@@ -114,21 +116,23 @@ change, the caller sends the same `files` again:
 
 ## 6. Who can approve
 
-- `/check`, `GET /check/{id}` and `/use` need the **check token**. The fence
-  creates it on first start in a git-ignored file; the PLC tool reads it.
-- The approval page needs a **separate approver login** that is never given to
-  the AI or to PLC tools. A check token can't approve anything.
+- `/check`, `GET /check/{id}` and `/use` need the **check token**, made on first
+  start in `.fence_secrets/check_token` (git-ignored). The PLC tool reads it.
+- The approval page needs a **separate approver key** (`.fence_secrets/approver_key`),
+  entered once per browser. Never give it to the AI or to PLC tools. A check token
+  can't approve anything.
 - Approve and Deny buttons use a per-page form token, so another local web page
   can't click them for you.
 - Everything listens on `127.0.0.1` only.
 
 ## 7. Rules file
 
-`/check` reads a new section in `fence_rules.yaml`. Draft:
+`/check` reads this section in `fence_rules.yaml` (put your own `test_targets` in `fence_rules.local.yaml`):
 
 ```yaml
 program_changes:
-  # Only PLCs in test_setups can be changed at all; real PLCs: block.
+  # "project/cpu": address (or "" to skip the address check). Not listed = real PLC = block.
+  test_targets: {}
   import: ask
   modify: ask
   delete: ask            # removing a block is its own risk

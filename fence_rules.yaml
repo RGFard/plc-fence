@@ -44,3 +44,21 @@ tags:
   safety_valve:
     allow: false
     reason: The safety valve is controlled by the safety system, never by AI.
+
+# Program changes: for PLC tools that import, modify, delete, compile or download
+# blocks (for example a TIA Portal server). They ask through the /check API
+# (docs/check-api.md). Each value is allow, ask (a person decides) or block.
+program_changes:
+  # The only PLC programs the AI may change: "project/cpu", with the PLC's address
+  # (or "" to skip the address check). Anything not listed is a real PLC: blocked.
+  # Add your own in fence_rules.local.yaml.
+  test_targets: {}
+  import: ask
+  modify: ask
+  delete: ask            # removing a block is its own risk
+  compile: allow         # builds the project; doesn't touch the PLC
+  download: ask
+  live_download: block   # download to a running PLC
+  safety_blocks: block   # safety (F-) blocks: never through the AI
+  unknown: ask           # when the tool can't tell: ask or block (never allow)
+  approval_minutes: 15   # an ask (and its approval) expires after this

@@ -12,3 +12,6 @@ approvals/
 __pycache__/
 .venv/
 .DS_Store
+
+# Keys for the /check API and the approval page
+.fence_secrets/
